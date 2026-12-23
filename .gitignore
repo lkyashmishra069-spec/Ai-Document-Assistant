@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+env/
+ENV/
+
+# Environment & Secrets
+.env
+.env.local
+*.key
+secrets.toml
+
+# Uploaded Documents & Generated Indices (keep directory structure only)
+data/uploads/*
+!data/uploads/.gitkeep
+data/indices/*
+!data/indices/.gitkeep
+data/metadata.json
+data/chat_history.json
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs & Temp
+*.log
+*.tmp
+.streamlit/secrets.toml

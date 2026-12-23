@@ -1,0 +1,23 @@
+# Core Web UI
+streamlit>=1.49.0,<2.0.0
+
+# PDF Processing
+PyMuPDF>=1.24.0,<2.0.0
+
+# Text Splitting (LangChain)
+langchain-text-splitters>=0.3.0,<2.0.0
+
+# Embeddings & Vector Search
+sentence-transformers>=3.0.0,<7.0.0
+faiss-cpu>=1.8.0,<2.0.0
+
+# Google Gemini LLM Integration (Official SDK)
+google-genai>=1.0.0,<3.0.0
+
+# Data & Utilities
+numpy>=1.26.0,<3.0.0
+pandas>=2.0.0,<3.0.0
+python-dotenv>=1.0.0,<2.0.0
+
+# Testing
+pytest>=8.0.0,<10.0.0
