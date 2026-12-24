@@ -45,43 +45,60 @@ class AppConfig:
 PLACEHOLDER_API_KEYS = {"your_gemini_api_key_here", "replace_me", "none"}
 
 
+def _read_streamlit_secret(name: str) -> str:
+    """Safely read a key from Streamlit Cloud secrets without failing outside Streamlit."""
+    try:
+        import streamlit as st
+
+        if name in st.secrets:
+            return str(st.secrets[name]).strip()
+    except Exception:
+        return ""
+    return ""
+
+
 def get_config(override_api_key: str | None = None, override_model: str | None = None) -> AppConfig:
-    """Build current runtime config from environment variables and optional session overrides."""
+    """Build current runtime config from env vars, `.env`, Streamlit secrets, or session overrides."""
     env_path = PROJECT_ROOT / ".env"
     load_dotenv(env_path, override=False)
 
-    env_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    if env_key.lower() in PLACEHOLDER_API_KEYS:
-        env_key = ""
+    file_values = dotenv_values(env_path) if env_path.exists() else {}
 
-    # If the shell env is empty or still holds a placeholder from before `.env` was edited,
-    # re-read `.env` directly so newly saved keys take effect without restarting Streamlit.
-    if not env_key and env_path.exists():
-        file_values = dotenv_values(env_path)
-        file_key = (file_values.get("GEMINI_API_KEY") or file_values.get("GOOGLE_API_KEY") or "").strip()
-        if file_key.lower() not in PLACEHOLDER_API_KEYS:
-            env_key = file_key
+    def _setting(name: str) -> str:
+        val = (os.getenv(name) or "").strip()
+        if val and val.lower() not in PLACEHOLDER_API_KEYS:
+            return val
+        fval = (file_values.get(name) or "").strip()
+        if fval and fval.lower() not in PLACEHOLDER_API_KEYS:
+            return fval
+        sval = _read_streamlit_secret(name)
+        if sval and sval.lower() not in PLACEHOLDER_API_KEYS:
+            return sval
+        return ""
 
+    env_key = _setting("GEMINI_API_KEY") or _setting("GOOGLE_API_KEY")
     api_key = (override_api_key or "").strip() or env_key
     if api_key.lower() in PLACEHOLDER_API_KEYS:
         api_key = ""
 
     def _int_env(name: str, default: int, min_val: int, max_val: int) -> int:
         try:
-            value = int(os.getenv(name, str(default)))
+            raw = _setting(name)
+            value = int(raw) if raw else default
             return max(min_val, min(max_val, value))
         except (TypeError, ValueError):
             return default
 
     def _float_env(name: str, default: float, min_val: float, max_val: float) -> float:
         try:
-            value = float(os.getenv(name, str(default)))
+            raw = _setting(name)
+            value = float(raw) if raw else default
             return max(min_val, min(max_val, value))
         except (TypeError, ValueError):
             return default
 
-    model = (override_model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
-    embedding_model = (os.getenv("EMBEDDING_MODEL") or "all-MiniLM-L6-v2").strip()
+    model = (override_model or _setting("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+    embedding_model = (_setting("EMBEDDING_MODEL") or "all-MiniLM-L6-v2").strip()
 
     chunk_size = _int_env("CHUNK_SIZE", 1000, 200, 4000)
     chunk_overlap = _int_env("CHUNK_OVERLAP", 200, 0, min(chunk_size // 2, 1000))
@@ -188,11 +205,12 @@ def truncate_text(text: str, max_chars: int = 240) -> str:
 
 def similarity_label(score: float) -> Tuple[str, str]:
     """Map cosine similarity score to a human-readable relevance label and CSS badge variant."""
-    if score >= 0.65:
+    rounded = round(float(score), 2)
+    if rounded >= 0.65:
         return "High Match", "success"
-    if score >= 0.42:
+    if rounded >= 0.42:
         return "Strong Match", "info"
-    if score >= 0.25:
+    if rounded >= 0.25:
         return "Moderate", "warning"
     return "Low Match", "muted"
 

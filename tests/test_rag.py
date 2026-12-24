@@ -123,7 +123,7 @@ def test_rag_pipeline_citations_and_not_found_handling(tmp_path: Path) -> None:
 
 
 def test_missing_api_key_raises_clear_error() -> None:
-    client = GeminiClient(api_key="", model="gemini-2.5-flash")
+    client = GeminiClient(api_key="", model="gemini-3.5-flash-lite")
     assert client.is_configured is False
     with pytest.raises(MissingAPIKeyError):
         client.generate_text("Hello")
@@ -202,3 +202,75 @@ def test_comparator_raises_clean_error_on_dimension_mismatch(tmp_path: Path) -> 
         DocumentComparator(store, _StubLLM()).compare(
             "doc_ai", "ai.pdf", "doc_8d", "other.pdf", include_llm_analysis=False
         )
+
+
+def test_gemini_friendly_error_messages() -> None:
+    msg_401 = GeminiClient._friendly_error_message(Exception("401 API key not valid"))
+    assert "Invalid Gemini API key" in msg_401
+
+    msg_429 = GeminiClient._friendly_error_message(Exception("429 quota exceeded"))
+    assert "quota" in msg_429.lower()
+
+    msg_404 = GeminiClient._friendly_error_message(Exception("404 model not found"))
+    assert "not found" in msg_404.lower()
+
+    msg_403 = GeminiClient._friendly_error_message(Exception("403 permission denied"))
+    assert "permission" in msg_403.lower()
+
+
+def test_get_config_supports_streamlit_secrets_and_similarity_rounding(monkeypatch) -> None:
+    from utils import helpers
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setattr(helpers, "load_dotenv", lambda *args, **kwargs: False)
+    monkeypatch.setattr(helpers, "dotenv_values", lambda path: {})
+    monkeypatch.setattr(helpers, "_read_streamlit_secret", lambda name: "secret_from_cloud" if name == "GEMINI_API_KEY" else "")
+
+    cfg = helpers.get_config()
+    assert cfg.gemini_api_key == "secret_from_cloud"
+
+    assert helpers.similarity_label(0.4163) == ("Strong Match", "info")
+    assert helpers.similarity_label(0.649) == ("High Match", "success")
+
+
+def test_document_manager_rejects_invalid_and_empty_uploads(tmp_path: Path) -> None:
+    from backend.document_manager import DocumentManager, DocumentManagerError
+
+    store = DocumentVectorStore(tmp_path / "indices")
+    mgr = DocumentManager(
+        _DeterministicEmbedder(),
+        store,
+        uploads_dir=tmp_path / "uploads",
+        metadata_file=tmp_path / "meta.json",
+        max_file_size_mb=1,
+    )
+    with pytest.raises(DocumentManagerError, match="Invalid file type"):
+        mgr.ingest_pdf("notes.txt", b"hello")
+    with pytest.raises(DocumentManagerError, match="empty"):
+        mgr.ingest_pdf("empty.pdf", b"")
+    with pytest.raises(DocumentManagerError, match="header"):
+        mgr.ingest_pdf("fake.pdf", b"not a real pdf header")
+    with pytest.raises(DocumentManagerError, match="limit"):
+        mgr.ingest_pdf("huge.pdf", b"%PDF-" + b"x" * (2 * 1024 * 1024))
+
+
+def test_summarizer_all_modes_and_mapreduce(tmp_path: Path) -> None:
+    from backend.summarizer import SUMMARY_MODES, DocumentSummarizer
+
+    store = DocumentVectorStore(tmp_path / "indices")
+    embedder = _DeterministicEmbedder()
+    big_chunks = [
+        TextChunk(f"c{i}", "big_doc", "big.pdf", i + 1, i, "RAG pipeline architecture details. " * 70, 2450, 280)
+        for i in range(10)
+    ]
+    store.add_document("big_doc", big_chunks, embedder.embed_texts([c.text for c in big_chunks]))
+    llm = _StubLLM(reply="Summary text [Page 1].")
+    summarizer = DocumentSummarizer(store, llm)
+
+    for mode in SUMMARY_MODES:
+        out = summarizer.summarize("big_doc", "big.pdf", mode=mode)
+        assert "Summary text" in out
+
+    with pytest.raises(ValueError, match="Unsupported summary mode"):
+        summarizer.summarize("big_doc", "big.pdf", mode="unknown")

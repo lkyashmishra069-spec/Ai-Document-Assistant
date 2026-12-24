@@ -106,8 +106,8 @@ User Query ──► Query Embedding ──► Scoped Top-K Cosine Search ──
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/lkyashmishra069-spec/AI-Document-Assistant.git
-cd AI-Document-Assistant
+git clone https://github.com/lkyashmishra069-spec/Ai-Document-Assistant.git
+cd Ai-Document-Assistant
 ```
 
 ### 2. Create and activate a virtual environment
@@ -140,7 +140,7 @@ pip install -r requirements.txt
 3. Add your API key inside `.env`:
    ```env
    GEMINI_API_KEY=your_actual_gemini_api_key
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    EMBEDDING_MODEL=all-MiniLM-L6-v2
    ```
 
@@ -177,7 +177,13 @@ pytest -v
 ### Overview Dashboard
 ![DocuMind AI Overview Dashboard](docs/screenshots/dashboard.png)
 
-_Additional feature screenshots (Chat, Semantic Search, Quiz Studio, Document Compare) can be added under `docs/screenshots/` once live Gemini API verification is completed._
+### Semantic Vector Search (`all-MiniLM-L6-v2` + FAISS)
+![DocuMind AI Semantic Search](docs/screenshots/semantic_search.png)
+
+### Document Comparison (Quantitative Similarity & Passage Pairs)
+![DocuMind AI Document Comparison](docs/screenshots/document_compare.png)
+
+_Additional screenshots requiring a live `GEMINI_API_KEY` (AI Document Chat, Smart Summarizer, Quiz Studio) can be added under `docs/screenshots/` once your key is configured in `.env`._
 
 ---
 

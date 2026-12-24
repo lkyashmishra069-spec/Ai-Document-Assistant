@@ -8,6 +8,9 @@ import time
 from typing import Optional
 
 
+from utils.helpers import PLACEHOLDER_API_KEYS
+
+
 class LLMError(Exception):
     """Base exception for Gemini LLM failures."""
 
@@ -17,22 +20,20 @@ class MissingAPIKeyError(LLMError):
 
 
 AVAILABLE_GEMINI_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
+    "gemini-flash-latest",
+    "gemini-pro-latest",
 ]
-
-
-PLACEHOLDER_KEYS = {"your_gemini_api_key_here", "replace_me", "none"}
 
 
 class GeminiClient:
     """Thin, resilient wrapper around `google.genai.Client` for text and JSON generation."""
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
+    def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite") -> None:
         raw_key = (api_key or "").strip()
-        self.api_key = "" if raw_key.lower() in PLACEHOLDER_KEYS else raw_key
-        self.model = (model or "gemini-2.5-flash").strip()
+        self.api_key = "" if raw_key.lower() in PLACEHOLDER_API_KEYS else raw_key
+        self.model = (model or "gemini-3.5-flash-lite").strip()
         self._client = None
 
     @property
@@ -148,7 +149,7 @@ class GeminiClient:
             reply = self.generate_text(
                 prompt="Reply with the single word: OK",
                 temperature=0.0,
-                max_output_tokens=16,
+                max_output_tokens=256,
                 max_retries=0,
             )
             return True, f"Connected successfully to `{self.model}` (response: {reply[:30]})."
@@ -164,7 +165,7 @@ class GeminiClient:
         if "429" in lower or "quota" in lower or "rate limit" in lower:
             return "Gemini API rate limit or quota exceeded. Please wait a moment and try again."
         if "404" in lower or "not found" in lower:
-            return "Selected Gemini model was not found or is unavailable for your key. Try `gemini-2.5-flash`."
+            return "Selected Gemini model was not found or is unavailable for your key. Try `gemini-3.5-flash-lite`."
         if "permission" in lower or "403" in lower:
             return "Gemini API permission denied. Check that your API key is enabled for the Generative Language API."
         return f"Gemini API error: {msg}"

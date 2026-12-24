@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Optional, Sequence
+from typing import Optional, Sequence
 
 import numpy as np
 
@@ -36,7 +36,8 @@ class EmbeddingService:
         """Vector dimensionality of the configured embedding model."""
         if self._dimension is None:
             model = self._load_model()
-            self._dimension = int(model.get_sentence_embedding_dimension())
+            dim_fn = getattr(model, "get_embedding_dimension", None) or model.get_sentence_embedding_dimension
+            self._dimension = int(dim_fn())
         return self._dimension
 
     def _load_model(self):
@@ -46,7 +47,11 @@ class EmbeddingService:
 
                 logger.info("Loading SentenceTransformer model: %s", self.model_name)
                 self._model = SentenceTransformer(self.model_name)
-                self._dimension = int(self._model.get_sentence_embedding_dimension())
+                dim_fn = (
+                    getattr(self._model, "get_embedding_dimension", None)
+                    or self._model.get_sentence_embedding_dimension
+                )
+                self._dimension = int(dim_fn())
             except Exception as exc:
                 raise EmbeddingError(
                     f"Failed to load embedding model '{self.model_name}'. "
